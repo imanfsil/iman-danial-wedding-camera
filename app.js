@@ -1,9 +1,10 @@
 
 /*************************************************
  * IMAN & DANIAL WEDDING CAMERA
- * CAMERA ENGINE — VERSION 1
+ * CAMERA ENGINE — VERSION 1.1
  *************************************************/
 
+// DOM ELEMENTS
 const video = document.getElementById("cameraPreview");
 const canvas = document.getElementById("captureCanvas");
 const ctx = canvas.getContext("2d");
@@ -23,20 +24,26 @@ const statusMessage = document.getElementById("statusMessage");
 const photoCount = document.getElementById("photoCount");
 const videoCount = document.getElementById("videoCount");
 
+const placeholder = document.getElementById("cameraPlaceholder");
+
+// STATE
 let cameraStream = null;
 let facingMode = "environment";
 let currentStyle = "original";
 let currentMode = "photo";
 let capturedFile = null;
+
 let recorder = null;
 let recordedChunks = [];
 let recording = false;
+let recordingTimer = null;
+
 let torchEnabled = false;
-let selectedVideo = null;
 
 let uploadedPhotos = 0;
 let uploadedVideos = 0;
 
+// CAMERA FILTERS
 const FILTERS = {
   original: "none",
   ccd: "contrast(1.12) saturate(1.18) brightness(1.05)",
@@ -50,17 +57,37 @@ const FILTERS = {
 
 
 /*************************************************
- * CAMERA START
+ * CAMERA INITIALISATION
  *************************************************/
 
 async function startCamera() {
   try {
     stopCamera();
 
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+      throw new Error("Camera API unavailable");
+    }
+
+    // iPhone Safari video compatibility
+    video.muted = true;
+    video.autoplay = true;
+    video.playsInline = true;
+
+    video.setAttribute("muted", "");
+    video.setAttribute("autoplay", "");
+    video.setAttribute("playsinline", "");
+    video.setAttribute("webkit-playsinline", "");
+
+    video.style.display = "block";
+    video.style.visibility = "visible";
+
+    statusMessage.textContent = "Opening camera...";
+
     cameraStream = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: {
-        facingMode: facingMode,
+        facingMode: { ideal: facingMode },
         width: { ideal: 1920 },
         height: { ideal: 1080 }
       }
@@ -68,22 +95,52 @@ async function startCamera() {
 
     video.srcObject = cameraStream;
 
+    // Wait for the camera video dimensions
+    await new Promise((resolve, reject) => {
+      if (video.readyState >= 1 && video.videoWidth > 0) {
+        resolve();
+        return;
+      }
+
+      video.onloadedmetadata = () => resolve();
+
+      video.onerror = () => {
+        reject(new Error("Unable to load camera preview"));
+      };
+    });
+
     await video.play();
 
-    document.getElementById("cameraPlaceholder").hidden = true;
+    // Hide placeholder only after video is ready
+    if (placeholder) {
+      placeholder.hidden = true;
+      placeholder.style.display = "none";
+    }
 
     applyLiveFilter();
 
-    statusMessage.textContent = "Camera ready. Capture your memory!";
+    statusMessage.textContent =
+      "Camera ready. Capture your memory!";
 
   } catch (error) {
-    console.error(error);
+    console.error("Camera error:", error);
+
+    stopCamera();
+
+    if (placeholder) {
+      placeholder.hidden = false;
+      placeholder.style.display = "";
+    }
 
     statusMessage.textContent =
-      "Camera access unavailable. Please allow camera permission and try again.";
+      "Unable to open camera. Please check camera permission and try again.";
   }
 }
 
+
+/*************************************************
+ * STOP CAMERA
+ *************************************************/
 
 function stopCamera() {
   if (cameraStream) {
@@ -91,7 +148,10 @@ function stopCamera() {
     cameraStream = null;
   }
 
+  video.pause();
   video.srcObject = null;
+
+  torchEnabled = false;
 }
 
 
@@ -100,16 +160,15 @@ function stopCamera() {
  *************************************************/
 
 async function switchCamera() {
-  facingMode = facingMode === "environment"
-    ? "user"
-    : "environment";
+  facingMode =
+    facingMode === "environment" ? "user" : "environment";
 
   await startCamera();
 }
 
 
 /*************************************************
- * LIVE FILTERS
+ * LIVE CAMERA FILTERS
  *************************************************/
 
 function applyLiveFilter() {
@@ -117,10 +176,17 @@ function applyLiveFilter() {
 
   video.style.filter = filter;
 
-  document.getElementById("cameraLabel").textContent =
-    currentStyle.toUpperCase();
+  const cameraLabel = document.getElementById("cameraLabel");
+
+  if (cameraLabel) {
+    cameraLabel.textContent = currentStyle.toUpperCase();
+  }
 }
 
+
+/*************************************************
+ * FILTER SELECTION
+ *************************************************/
 
 document.querySelectorAll(".style-option").forEach(button => {
   button.addEventListener("click", () => {
@@ -169,6 +235,11 @@ async function capturePhoto() {
 
   const blob = await canvasToBlob(canvas, "image/jpeg", 0.85);
 
+  if (!blob) {
+    statusMessage.textContent = "Unable to capture photo. Please try again.";
+    return;
+  }
+
   capturedFile = new File(
     [blob],
     "wedding-photo-" + Date.now() + ".jpg",
@@ -201,6 +272,7 @@ async function compressPhoto(file) {
   const image = await createImageBitmap(file);
 
   const maxDimension = 2048;
+
   const scale = Math.min(
     1,
     maxDimension / Math.max(image.width, image.height)
@@ -214,6 +286,7 @@ async function compressPhoto(file) {
   const outputContext = output.getContext("2d");
 
   outputContext.filter = "none";
+
   outputContext.drawImage(
     image,
     0,
@@ -225,12 +298,20 @@ async function compressPhoto(file) {
   image.close();
 
   let quality = 0.82;
-  let blob;
+  let blob = null;
 
   do {
     blob = await canvasToBlob(output, "image/jpeg", quality);
     quality -= 0.07;
-  } while (blob.size > 1.5 * 1024 * 1024 && quality >= 0.4);
+  } while (
+    blob &&
+    blob.size > 1.5 * 1024 * 1024 &&
+    quality >= 0.4
+  );
+
+  if (!blob || blob.size > 1.5 * 1024 * 1024) {
+    throw new Error("Photo is still larger than 1.5MB.");
+  }
 
   return blob;
 }
@@ -248,68 +329,94 @@ async function startRecording() {
   if (!cameraStream) return;
 
   if (uploadedVideos >= 1) {
-    statusMessage.textContent = "You have already used your video allowance.";
+    statusMessage.textContent =
+      "You have already used your video allowance.";
+    return;
+  }
+
+  if (!window.MediaRecorder) {
+    statusMessage.textContent =
+      "Video recording is not supported in this browser.";
     return;
   }
 
   const mimeType = [
+    "video/mp4",
     "video/webm;codecs=vp9",
     "video/webm;codecs=vp8",
-    "video/mp4"
+    "video/webm"
   ].find(type => MediaRecorder.isTypeSupported(type));
 
   if (!mimeType) {
-    statusMessage.textContent = "Video recording is not supported in this browser.";
+    statusMessage.textContent =
+      "Video recording is not supported in this browser.";
     return;
   }
 
   recordedChunks = [];
 
   try {
-    recorder = new MediaRecorder(
-      cameraStream,
-      { mimeType }
-    );
+    recorder = new MediaRecorder(cameraStream, { mimeType });
 
     recorder.ondataavailable = event => {
-      if (event.data.size > 0) {
+      if (event.data && event.data.size > 0) {
         recordedChunks.push(event.data);
       }
     };
 
     recorder.onstop = async () => {
-      const blob = new Blob(recordedChunks, { type: mimeType });
+      clearTimeout(recordingTimer);
+
+      const blob = new Blob(recordedChunks, {
+        type: mimeType
+      });
+
+      const extension = mimeType.includes("mp4") ? "mp4" : "webm";
 
       capturedFile = new File(
         [blob],
-        "wedding-video-" + Date.now() + "." +
-        (mimeType.includes("mp4") ? "mp4" : "webm"),
+        "wedding-video-" + Date.now() + "." + extension,
         { type: mimeType }
       );
 
       showPreview(capturedFile);
 
       compressionStatus.textContent =
-        "Recording complete. Video compression will be checked before upload.";
+        "Recording complete. Video compression is not yet implemented.";
     };
 
     recorder.start();
+
     recording = true;
 
-    statusMessage.textContent = "Recording... maximum 15 seconds.";
+    statusMessage.textContent =
+      "Recording... maximum 15 seconds.";
 
-    setTimeout(() => {
-      if (recording) stopRecording();
+    recordingTimer = setTimeout(() => {
+      if (recording) {
+        stopRecording();
+      }
     }, 15000);
 
   } catch (error) {
-    console.error(error);
-    statusMessage.textContent = "Unable to start video recording.";
+    console.error("Recording error:", error);
+
+    statusMessage.textContent =
+      "Unable to start video recording.";
   }
 }
 
 
+/*************************************************
+ * STOP RECORDING
+ *************************************************/
+
 function stopRecording() {
+  if (recordingTimer) {
+    clearTimeout(recordingTimer);
+    recordingTimer = null;
+  }
+
   if (recorder && recorder.state !== "inactive") {
     recorder.stop();
   }
@@ -319,7 +426,7 @@ function stopRecording() {
 
 
 /*************************************************
- * PREVIEW
+ * MEDIA PREVIEW
  *************************************************/
 
 function showPreview(file) {
@@ -329,14 +436,19 @@ function showPreview(file) {
 
   if (file.type.startsWith("image/")) {
     const img = document.createElement("img");
+
     img.src = url;
     img.alt = "Captured wedding photo";
+
     mediaPreview.appendChild(img);
+
   } else {
     const previewVideo = document.createElement("video");
+
     previewVideo.src = url;
     previewVideo.controls = true;
     previewVideo.playsInline = true;
+
     mediaPreview.appendChild(previewVideo);
   }
 
@@ -345,15 +457,18 @@ function showPreview(file) {
 
 
 /*************************************************
- * RETAKE
+ * RETAKE PHOTO OR VIDEO
  *************************************************/
 
 document.getElementById("retakeButton").addEventListener("click", () => {
   capturedFile = null;
+
   mediaPreview.innerHTML = "";
+
   previewSection.hidden = true;
 
-  statusMessage.textContent = "Ready for another capture.";
+  statusMessage.textContent =
+    "Ready for another capture.";
 });
 
 
@@ -370,23 +485,36 @@ galleryInput.addEventListener("change", event => {
 
   if (!file) return;
 
-  if (!file.type.startsWith("image/") &&
-      !file.type.startsWith("video/")) {
-    statusMessage.textContent = "Please select a photo or video.";
+  if (
+    !file.type.startsWith("image/") &&
+    !file.type.startsWith("video/")
+  ) {
+    statusMessage.textContent =
+      "Please select a photo or video.";
+
+    galleryInput.value = "";
     return;
   }
 
   if (file.type.startsWith("video/")) {
     if (uploadedVideos >= 1) {
-      statusMessage.textContent = "You have reached your video limit.";
+      statusMessage.textContent =
+        "You have reached your video limit.";
+
+      galleryInput.value = "";
       return;
     }
+
   } else if (uploadedPhotos >= 10) {
-    statusMessage.textContent = "You have reached your photo limit.";
+    statusMessage.textContent =
+      "You have reached your photo limit.";
+
+    galleryInput.value = "";
     return;
   }
 
   capturedFile = file;
+
   showPreview(file);
 
   compressionStatus.textContent =
@@ -397,7 +525,7 @@ galleryInput.addEventListener("change", event => {
 
 
 /*************************************************
- * MODE SELECTOR
+ * PHOTO / VIDEO MODE
  *************************************************/
 
 document.querySelectorAll(".mode").forEach(button => {
@@ -425,6 +553,7 @@ document.querySelectorAll(".mode").forEach(button => {
 captureButton.addEventListener("click", () => {
   if (currentMode === "photo") {
     capturePhoto();
+
   } else {
     if (!recording) {
       startRecording();
@@ -434,6 +563,10 @@ captureButton.addEventListener("click", () => {
   }
 });
 
+
+/*************************************************
+ * RECORD BUTTON
+ *************************************************/
 
 document.getElementById("recordButton").addEventListener("click", () => {
   if (recording) {
@@ -455,6 +588,13 @@ flashButton.addEventListener("click", async () => {
   }
 
   const track = cameraStream.getVideoTracks()[0];
+
+  if (!track || typeof track.getCapabilities !== "function") {
+    statusMessage.textContent =
+      "Torch is not supported on this device.";
+    return;
+  }
+
   const capabilities = track.getCapabilities();
 
   if (!capabilities.torch) {
@@ -474,7 +614,9 @@ flashButton.addEventListener("click", async () => {
 
   } catch (error) {
     torchEnabled = false;
-    statusMessage.textContent = "Unable to control torch.";
+
+    statusMessage.textContent =
+      "Unable to control torch on this device.";
   }
 });
 
@@ -484,11 +626,12 @@ flashButton.addEventListener("click", async () => {
  *************************************************/
 
 startButton.addEventListener("click", startCamera);
+
 switchButton.addEventListener("click", switchCamera);
 
 
 /*************************************************
- * INITIAL DISPLAY
+ * COUNTERS
  *************************************************/
 
 function updateCounters() {
@@ -498,4 +641,37 @@ function updateCounters() {
 
 updateCounters();
 
-window.addEventListener("pagehide", stopCamera);
+
+/*************************************************
+ * CLEANUP
+ *************************************************/
+
+window.addEventListener("pagehide", () => {
+  stopCamera();
+});
+
+/* CAMERA PREVIEW FIX — iPHONE SAFARI */
+
+#cameraPreview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  -webkit-transform: translateZ(0);
+}
+
+#cameraPlaceholder[hidden] {
+  display: none !important;
+}
+
+#cameraPlaceholder {
+  z-index: 2;
+}
+
+/* Hide placeholder when camera is active */
+#cameraPlaceholder[style*="display: none"] {
+  display: none !important;
+}
