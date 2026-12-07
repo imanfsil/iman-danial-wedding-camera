@@ -10,7 +10,7 @@
   --muted: #9a8f83;
   --gold: #b99b70;
   --white: #ffffff;
-  --shadow: 0 8px 30px rgba(70, 55, 40, 0.08);
+  --shadow: 0 8px 30px rgba(70,55,40,.08);
 }
 
 * {
@@ -34,6 +34,13 @@ button, input {
 button {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
 }
 
 .app {
@@ -45,6 +52,10 @@ button {
   padding: 30px 22px;
   box-shadow: var(--shadow);
   overflow: hidden;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 /* HEADER */
@@ -156,7 +167,7 @@ button {
 
 .camera-toolbar {
   position: absolute;
-  z-index: 2;
+  z-index: 5;
   top: 12px;
   right: 12px;
   display: flex;
@@ -169,7 +180,7 @@ button {
   border: 0;
   border-radius: 50%;
   color: white;
-  background: rgba(30, 25, 20, 0.5);
+  background: rgba(30,25,20,.5);
   font-size: 19px;
 }
 
@@ -183,21 +194,26 @@ button {
 }
 
 #cameraPreview {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  z-index: 1;
+  background: #ded7cb;
 }
 
 .camera-placeholder {
   position: absolute;
   inset: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   gap: 15px;
-  background: linear-gradient(145deg, #eee7dc, #dcd0c1);
+  background: linear-gradient(145deg,#eee7dc,#dcd0c1);
   text-align: center;
 }
 
@@ -224,17 +240,19 @@ button {
 
 .camera-label {
   position: absolute;
+  z-index: 3;
   left: 12px;
   bottom: 12px;
   color: white;
-  background: rgba(30, 25, 20, 0.45);
+  background: rgba(30,25,20,.45);
   border-radius: 5px;
   padding: 6px 10px;
   font-size: 9px;
   letter-spacing: 2px;
+  pointer-events: none;
 }
 
-/* CAMERA MODES */
+/* MODES */
 
 .mode-selector {
   display: flex;
@@ -284,7 +302,7 @@ button {
   background: transparent;
   color: var(--brown);
   font-size: 10px;
-  transition: 0.2s ease;
+  transition: .2s ease;
 }
 
 .style-option.active {
@@ -327,11 +345,11 @@ button {
   height: 48px;
   border-radius: 50%;
   background: var(--dark);
-  transition: 0.2s;
+  transition: .2s;
 }
 
 .capture-button:active span {
-  transform: scale(0.88);
+  transform: scale(.88);
 }
 
 /* PREVIEW */
