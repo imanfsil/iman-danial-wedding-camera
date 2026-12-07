@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f8f5ef">
+  <title>Iman & Danial | Wedding Camera</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+  <main class="app">
+
+    <header class="wedding-header">
+      <p class="eyebrow">OUR SPECIAL DAY</p>
+      <h1>Iman <span>&</span> Danial</h1>
+      <p class="wedding-date">29 August 2027</p>
+      <div class="header-line"></div>
+      <p class="welcome">Capture a little moment, keep a beautiful memory.</p>
+    </header>
+
+    <section class="guest-section">
+      <label for="guestName">Your name</label>
+      <input
+        type="text"
+        id="guestName"
+        placeholder="Enter your name"
+        maxlength="80"
+        autocomplete="name"
+      >
+    </section>
+
+    <section class="quota-section">
+      <div class="quota-item">
+        <span>Photos</span>
+        <strong id="photoCount">0 / 10</strong>
+      </div>
+      <div class="quota-item">
+        <span>Videos</span>
+        <strong id="videoCount">0 / 1</strong>
+      </div>
+    </section>
+
+    <section class="camera-section">
+
+      <div class="camera-toolbar">
+        <button id="switchCamera" type="button" aria-label="Switch camera">↻</button>
+        <button id="flashButton" type="button" aria-label="Toggle flash">⚡</button>
+      </div>
+
+      <div class="camera-frame">
+        <video id="cameraPreview" autoplay playsinline muted></video>
+        <canvas id="captureCanvas" hidden></canvas>
+
+        <div id="cameraPlaceholder" class="camera-placeholder">
+          <span>✦</span>
+          <p>Your memories start here</p>
+          <button id="startCamera" type="button">Open Camera</button>
+        </div>
+
+        <div class="camera-label" id="cameraLabel">ORIGINAL</div>
+      </div>
+
+      <div class="mode-selector">
+        <button class="mode active" data-mode="photo" type="button">PHOTO</button>
+        <button class="mode" data-mode="video" type="button">VIDEO</button>
+      </div>
+
+      <div class="style-heading">
+        <span>CHOOSE YOUR CAMERA STYLE</span>
+      </div>
+
+      <div class="style-selector" id="styleSelector">
+        <button class="style-option active" data-style="original" type="button">Original</button>
+        <button class="style-option" data-style="ccd" type="button">Digital / CCD</button>
+        <button class="style-option" data-style="film" type="button">35mm Film</button>
+        <button class="style-option" data-style="instax" type="button">Instax</button>
+        <button class="style-option" data-style="polaroid" type="button">Polaroid</button>
+        <button class="style-option" data-style="bw" type="button">B&W</button>
+        <button class="style-option" data-style="lomo" type="button">Lomo</button>
+        <button class="style-option" data-style="vintage" type="button">Soft Vintage</button>
+      </div>
+
+      <div class="capture-controls">
+        <button id="galleryButton" class="secondary-button" type="button">
+          Gallery
+        </button>
+
+        <button id="captureButton" class="capture-button" type="button"
+          aria-label="Capture">
+          <span></span>
+        </button>
+
+        <button id="recordButton" class="secondary-button" type="button">
+          Record
+        </button>
+      </div>
+
+      <input
+        type="file"
+        id="galleryInput"
+        accept="image/*,video/*"
+        hidden
+      >
+    </section>
+
+    <section id="previewSection" class="preview-section" hidden>
+      <h2>Your captured memory</h2>
+      <div id="mediaPreview"></div>
+
+      <p id="compressionStatus">Ready to optimise your file.</p>
+
+      <div class="preview-actions">
+        <button id="retakeButton" type="button">Retake</button>
+        <button id="saveButton" type="button">Save Memory</button>
+      </div>
+    </section>
+
+    <p id="statusMessage" class="status-message" role="status">
+      Your memories will be safely uploaded to our wedding collection.
+    </p>
+
+    <footer>
+      <p>Made with love for Iman & Danial</p>
+      <span>29 · 08 · 2027</span>
+    </footer>
+
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
