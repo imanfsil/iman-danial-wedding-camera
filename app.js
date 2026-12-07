@@ -1,4 +1,3 @@
-
 /*************************************************
  * IMAN & DANIAL WEDDING CAMERA
  * COMPLETE FRONTEND CAMERA ENGINE
